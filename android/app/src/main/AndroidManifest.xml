@@ -1,0 +1,110 @@
+<import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: LoginScreen(),
+    );
+  }
+}
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  // Controllers to read the text from inputs
+  final TextEditingController _usernameController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  bool _isLoading = false;
+
+  // Function to connect with Django backend
+  Future<void> loginUser(String username, String password) async {
+    setState(() { _isLoading = true; });
+
+    // Android Emulator IP to connect with local server
+    final url = Uri.parse('http://10.0.2.2:8000/api/login/'); 
+    
+    try {
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'username': username,
+          'password': password,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        _showSnackBar("🎉 Login Success: ${data['message']}", Colors.green);
+      } else {
+        final data = jsonDecode(response.body);
+        _showSnackBar("❌ Login Failed: ${data['message']}", Colors.red);
+      }
+    } catch (e) {
+      _showSnackBar("🚨 Connection Error: $e", Colors.orange);
+    } finally {
+      setState(() { _isLoading = false; });
+    }
+  }
+
+  void _showSnackBar(String message, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: color),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Django & Flutter Login'), centerTitle: true),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            TextField(
+              controller: _usernameController,
+              decoration: const InputDecoration(labelText: 'Username', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 24),
+            _isLoading
+                ? const CircularProgressIndicator()
+                : ElevatedButton(
+                    onPressed: () {
+                      String user = _usernameController.text.trim();
+                      String pass = _passwordController.text.trim();
+                      if (user.isNotEmpty && pass.isNotEmpty) {
+                        loginUser(user, pass);
+                      } else {
+                        _showSnackBar("⚠️ Please enter all required fields", Colors.grey);
+                      }
+                    },
+                    child: const Text('Login'),
+                  ),
+          ],
+        ),
+      ),
+    );
+  }
+}
